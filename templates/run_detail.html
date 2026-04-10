@@ -1,0 +1,255 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Run {{ run.id }}</title>
+    <style>
+      body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; margin: 24px; }
+      .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .card { border: 1px solid #ddd; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+      pre { background: #0b0b0b; color: #f1f1f1; padding: 12px; border-radius: 10px; overflow: auto; max-height: 420px; }
+      input, textarea, select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; }
+      label { display: block; font-weight: 600; margin: 12px 0 6px; }
+      button { padding: 10px 14px; border-radius: 8px; border: 1px solid #333; background: #111; color: #fff; cursor: pointer; }
+      .pill { display: inline-block; padding: 2px 8px; border: 1px solid #ddd; border-radius: 999px; font-size: 12px; }
+      .muted { color: #666; }
+      .kpi { display: flex; gap: 12px; flex-wrap: wrap; }
+      .kpi > div { border: 1px solid #eee; border-radius: 10px; padding: 10px 12px; }
+      a { color: #0b57d0; }
+      .kv { display: grid; grid-template-columns: 128px 1fr; gap: 8px 12px; align-items: start; }
+      .kv > div { padding: 2px 0; }
+      .kv .k { color: #666; }
+      details { margin-top: 10px; }
+      summary { cursor: pointer; color: #0b57d0; }
+      ul { margin: 8px 0 0 18px; padding: 0; }
+      li { margin: 6px 0; }
+    </style>
+  </head>
+  <body>
+    <div style="display:flex; justify-content: space-between; align-items: center;">
+      <h2>任务 #{{ run.id }}</h2>
+      <div>
+        <a href="/">返回首页</a>
+      </div>
+    </div>
+    <div class="muted">
+      <div><span class="pill">{{ run.status }}</span> {{ (run.query_brand or '-') ~ ' / ' ~ (run.query_model or '-') }}</div>
+      <div style="margin-top:6px;">
+        <a href="{{ run.product_url }}" target="_blank" rel="noreferrer">{{ run.product_url }}</a>
+      </div>
+      {% if run.error_message %}
+      <div style="margin-top:8px; color:#b00020;">错误：{{ run.error_message }}</div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h3>执行抓取/对比</h3>
+      <form action="/runs/{{ run.id }}/execute" method="post">
+        <div class="muted">如果不填，将尝试默认：secrets/storage_state.json</div>
+        <label>storage_state.json 路径（可选）</label>
+        <input name="storage_state_path" placeholder="C:\path\to\storage_state.json" />
+
+        <label>Cookie Header（可选）</label>
+        <textarea name="cookie_header" rows="3" placeholder="cna=...; _m_h5_tk=...; ..."></textarea>
+
+        <div style="margin-top: 12px;">
+          <button type="submit">开始执行</button>
+        </div>
+      </form>
+    </div>
+
+    {% if score %}
+    <div class="card">
+      <h3>评分</h3>
+      <div class="kpi">
+        <div><b>总分</b><div>{{ score.overall }}</div></div>
+        <div><b>字段一致性</b><div>{{ score.field_consistency }}</div></div>
+        <div><b>语义一致性</b><div>{{ score.semantic_consistency }}</div></div>
+        <div><b>GEO质量/合规</b><div>{{ score.geo_quality_policy }}</div></div>
+        <div><b>问题数</b><div>{{ score.finding_count }}</div></div>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="row">
+      <div class="card">
+        <h3>AI侧归一化数据</h3>
+        <div class="muted" style="margin-bottom:8px;">
+          AI配置：{{ ai_provider }}；DashScope Key：{% if dash_has_key %}已设置{% else %}未设置{% endif %}；OpenAI Key：{% if openai_has_key %}已设置{% else %}未设置{% endif %}
+        </div>
+        {% if ai_norm %}
+        {% if ai_norm.meta and (ai_norm.meta.note == 'ai_search_failed' or ai_norm.meta.error) %}
+        <div style="margin-bottom:10px; color:#b00020;">
+          AI侧数据未成功生成：{{ ai_norm.meta.error or ai_norm.meta.note }}
+        </div>
+        {% endif %}
+        <div class="kv">
+          <div class="k">标题</div><div>{{ ai_norm.title or "（空）" }}</div>
+          <div class="k">品牌</div><div>{{ ai_norm.brand or "（空）" }}</div>
+          <div class="k">型号</div><div>{{ ai_norm.model or "（空）" }}</div>
+          <div class="k">价格</div><div>{% if ai_norm.price %}{{ ai_norm.price }} {{ ai_norm.currency or "" }}{% else %}（空）{% endif %}</div>
+          <div class="k">类目</div><div>{{ ai_norm.category or "（空）" }}</div>
+          <div class="k">要点</div><div>{% if ai_norm.bullet_points %}{{ ai_norm.bullet_points | join("；") }}{% else %}（空）{% endif %}</div>
+          <div class="k">描述</div><div>{% if ai_norm.description %}{{ ai_norm.description[:400] }}{% if ai_norm.description|length > 400 %}...{% endif %}{% else %}（空）{% endif %}</div>
+          <div class="k">关键参数</div>
+          <div>
+            {% if ai_key_params %}
+              {% for kv in ai_key_params %}
+                <div class="muted">{{ kv[0] }}：{{ kv[1] }}</div>
+              {% endfor %}
+            {% else %}
+              （空）
+            {% endif %}
+          </div>
+        </div>
+        <details>
+          <summary>查看原始JSON</summary>
+          <pre>{{ run.ai_normalized_json or run.ai_payload_json or "" }}</pre>
+        </details>
+        {% else %}
+        <div class="muted">（尚未生成AI侧数据）</div>
+        {% endif %}
+      </div>
+      <div class="card">
+        <h3>官方发布页抽取结果</h3>
+        {% if page_extracted %}
+        {% if page_extracted.meta and page_extracted.meta.fetch %}
+        <div class="muted" style="margin-bottom:8px;">
+          抓取来源：{{ page_extracted.meta.fetch.final_host }}；参数来源：{{ page_extracted.meta.fetch.spec_source }}；参数条数：{{ page_extracted.meta.fetch.spec_count }}
+        </div>
+        {% endif %}
+        <div class="kv">
+          <div class="k">标题</div><div>{{ page_extracted.title or "（空）" }}</div>
+          <div class="k">品牌</div><div>{{ page_extracted.brand or "（空）" }}</div>
+          <div class="k">型号</div><div>{{ page_extracted.model or "（空）" }}</div>
+          <div class="k">价格</div><div>{% if page_extracted.price %}{{ page_extracted.price }} {{ page_extracted.currency or "" }}{% else %}（空）{% endif %}</div>
+          <div class="k">描述</div><div>{% if page_extracted.description %}{{ page_extracted.description }}{% else %}（空）{% endif %}</div>
+          <div class="k">关键参数</div>
+          <div>
+            {% if page_key_params %}
+              {% for kv in page_key_params %}
+                <div class="muted">{{ kv[0] }}：{{ kv[1] }}</div>
+              {% endfor %}
+            {% else %}
+              （空）
+            {% endif %}
+          </div>
+        </div>
+        {% if page_extracted.specs %}
+        <details>
+          <summary>查看全部规格参数 / 原始JSON</summary>
+          <pre>{{ run.page_extracted_json or "" }}</pre>
+        </details>
+        {% else %}
+        <details>
+          <summary>查看原始JSON</summary>
+          <pre>{{ run.page_extracted_json or "" }}</pre>
+        </details>
+        {% endif %}
+        {% else %}
+        <div class="muted">（尚未抽取）</div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if key_param_rows %}
+    <div class="card">
+      <h3>关键参数对照</h3>
+      <div class="muted">只对比双方都“挑出来的关键参数”，更直观。</div>
+      <div style="margin-top:10px; overflow:auto;">
+        <table style="width:100%; border-collapse: collapse;">
+          <thead>
+            <tr>
+              <th style="text-align:left; border-bottom:1px solid #eee; padding:6px 8px;">参数</th>
+              <th style="text-align:left; border-bottom:1px solid #eee; padding:6px 8px;">AI</th>
+              <th style="text-align:left; border-bottom:1px solid #eee; padding:6px 8px;">发布页</th>
+              <th style="text-align:left; border-bottom:1px solid #eee; padding:6px 8px;">是否一致</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in key_param_rows %}
+            <tr>
+              <td style="border-bottom:1px solid #f3f3f3; padding:6px 8px;">{{ r.key }}</td>
+              <td style="border-bottom:1px solid #f3f3f3; padding:6px 8px;">{{ r.ai or "（空）" }}</td>
+              <td style="border-bottom:1px solid #f3f3f3; padding:6px 8px;">{{ r.page or "（空）" }}</td>
+              <td style="border-bottom:1px solid #f3f3f3; padding:6px 8px;">{% if r.match %}一致{% else %}不一致{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h3>差异证据（findings）</h3>
+      {% if diff and diff.findings %}
+      <div class="muted">更直观的理解方式：先看“字段不一致/语义偏差”，再看“合规风险”。</div>
+
+      <h4 style="margin:10px 0 0;">字段不一致 / 语义偏差</h4>
+      <ul>
+        {% for f in diff.findings %}
+        {% if f.kind != 'policy' %}
+        <li>
+          <span class="pill">{{ f.severity }}</span>
+          <span style="margin-left:6px;">{{ f.message }}</span>
+          <span class="muted">（字段：{{ f.field }}，类型：{{ f.kind }}）</span>
+          {% if f.evidence and (f.evidence.ai or f.evidence.page) %}
+          <div class="muted" style="margin-top:4px;">
+            {% if f.evidence.ai %}AI：{{ f.evidence.ai }}{% endif %}
+            {% if f.evidence.page %}<span style="margin-left:10px;">发布页：{{ f.evidence.page }}</span>{% endif %}
+          </div>
+          {% endif %}
+        </li>
+        {% endif %}
+        {% endfor %}
+      </ul>
+
+      <h4 style="margin:12px 0 0;">合规风险（规则命中）</h4>
+      <ul>
+        {% for f in diff.findings %}
+        {% if f.kind == 'policy' %}
+        <li>
+          <span class="pill">{{ f.severity }}</span>
+          <span style="margin-left:6px;">{{ f.message }}</span>
+          <span class="muted">（来源：{{ f.field }}）</span>
+          {% if f.evidence and f.evidence.context %}
+          <div class="muted" style="margin-top:4px;">上下文：{{ f.evidence.context }}</div>
+          {% endif %}
+        </li>
+        {% endif %}
+        {% endfor %}
+      </ul>
+      <details>
+        <summary>查看原始JSON</summary>
+        <pre>{{ run.diff_json or "" }}</pre>
+      </details>
+      {% else %}
+      <div class="muted">（尚未生成）</div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h3>人工复核</h3>
+      <form action="/runs/{{ run.id }}/review" method="post">
+        <label>结论</label>
+        <select name="label" required>
+          <option value="ok" {% if run.review_label=='ok' %}selected{% endif %}>ok（结果可信）</option>
+          <option value="bad" {% if run.review_label=='bad' %}selected{% endif %}>bad（结果有问题）</option>
+          <option value="unsure" {% if run.review_label=='unsure' %}selected{% endif %}>unsure（不确定）</option>
+        </select>
+
+        <label>标签（可选，逗号分隔）</label>
+        <input name="tags" value="{{ run.review_tags or '' }}" placeholder="price_mismatch,title_mismatch,extract_fail,policy,..." />
+
+        <label>备注（可选）</label>
+        <textarea name="note" rows="3">{{ run.review_note or '' }}</textarea>
+
+        <div style="margin-top: 12px;">
+          <button type="submit">保存复核</button>
+        </div>
+      </form>
+    </div>
+  </body>
+</html>
+

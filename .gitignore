@@ -1,0 +1,36 @@
+# 忽略虚拟环境目录
+.venv/
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# 忽略包含敏感信息的环境变量文件
+.env
+.env.*
+!.env.example
+
+# 忽略 Python 编译产生的文件
+__pycache__/
+*.py[cod]
+*$py.class
+
+# 忽略 SQLite 数据库文件（如果你不想把本地测试数据传上去）
+*.db
+*.sqlite3
+
+# 忽略临时文件和日志
+*.log
+*.tmp
+.DS_Store
+.vscode/
+.idea/
+
+# 忽略 Playwright 下载的庞大浏览器内核
+.playwright/
+
+# 忽略各种系统的用户配置缓存数据
+playwright-user-data-dir/
+user_data/
+*.zip

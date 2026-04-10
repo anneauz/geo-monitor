@@ -1,0 +1,58 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>GEO AI Product Monitor (MVP)</title>
+    <style>
+      body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; margin: 24px; }
+      .card { border: 1px solid #ddd; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+      input, textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; }
+      label { display: block; font-weight: 600; margin: 12px 0 6px; }
+      button { padding: 10px 14px; border-radius: 8px; border: 1px solid #333; background: #111; color: #fff; cursor: pointer; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { padding: 8px; border-bottom: 1px solid #eee; text-align: left; }
+      .pill { display: inline-block; padding: 2px 8px; border: 1px solid #ddd; border-radius: 999px; font-size: 12px; }
+      .muted { color: #666; }
+    </style>
+  </head>
+  <body>
+    <h2>GEO生成式引擎优化信息对比系统</h2>
+
+    <div class="card">
+      <h3>开始信息对比</h3>
+      <div class="muted" style="margin-bottom: 12px;">直接进入三列对比界面，输入品牌型号或链接，支持多模型动态切换提取参数。</div>
+      <a href="/compare" style="display: inline-block; padding: 10px 16px; background-color: #2563eb; color: white; text-decoration: none; border-radius: 6px; font-weight: 500;">进入检测工作台</a>
+    </div>
+
+    <div class="card">
+      <h3>历史对比任务记录</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>状态</th>
+            <th>品牌/型号</th>
+            <th>URL</th>
+            <th>评分</th>
+            <th>复核</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in runs %}
+          <tr>
+            <td><a href="/runs/{{ r.id }}">{{ r.id }}</a></td>
+            <td><span class="pill">{{ r.status }}</span></td>
+            <td class="muted">{{ (r.query_brand or '-') ~ ' / ' ~ (r.query_model or '-') }}</td>
+            <td style="max-width: 520px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+              <a href="/runs/{{ r.id }}">{{ r.product_url }}</a>
+            </td>
+            <td class="muted">{% if r.score_json %}已生成{% else %}-{% endif %}</td>
+            <td class="muted">{% if r.review_label %}{{ r.review_label }}{% else %}-{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </body>
+</html>
+

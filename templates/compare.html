@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GEO 信息对比系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+  <body class="bg-zinc-50 text-zinc-900">
+    <div class="mx-auto max-w-6xl px-4 py-8">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <h1 class="text-lg font-semibold">GEO（生成式引擎优化）信息对比系统</h1>
+          <p class="mt-1 text-sm text-zinc-600">对比 AI 生成的商品信息与网页真实参数，定位幻觉与冲突。</p>
+        </div>
+        <a class="text-sm text-blue-600 hover:underline" href="/">返回任务页</a>
+      </div>
+
+      <div class="mt-6 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
+          <div class="md:col-span-3">
+            <label class="text-xs font-medium text-zinc-700">品牌</label>
+            <input id="brandInput" class="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" placeholder="如：苹果" value="苹果" />
+          </div>
+          <div class="md:col-span-5">
+            <label class="text-xs font-medium text-zinc-700">型号</label>
+            <input id="modelInput" class="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" placeholder="如：iPhone 15 Pro" value="iPhone 15 Pro" />
+          </div>
+          <div class="md:col-span-4">
+            <button id="submitBtn" class="w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60">
+              开始检测
+            </button>
+          </div>
+          <div class="md:col-span-12">
+            <label class="text-xs font-medium text-zinc-700">AI 大模型</label>
+            <select id="modelSelect" class="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+              <option value="deepseek-chat" selected>DeepSeek-Chat</option>
+              <option value="dashscope_app">Qwen App (通义千问应用)</option>
+              <option value="qwen-plus">Qwen-Plus (通义千问模型)</option>
+              <option value="moonshot-v1-8k">Moonshot-v1-8k (Kimi)</option>
+              <option value="gpt-3.5-turbo">Default GPT-3.5</option>
+            </select>
+          </div>
+          <div class="md:col-span-12">
+            <label class="text-xs font-medium text-zinc-700">商品官方详情页 URL（可选）</label>
+            <input id="urlInput" class="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" placeholder="如：https://www.apple.com/iphone/... 或电商商品页" />
+          </div>
+        </div>
+        <div id="errorBox" class="mt-3 hidden rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"></div>
+      </div>
+
+      <div class="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div class="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold">AI 生成内容</h2>
+            <span id="aiBadge" class="hidden rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-xs text-zinc-600">AI</span>
+          </div>
+          <div id="aiSkeleton" class="mt-3 space-y-2">
+            <div class="h-3 w-11/12 animate-pulse rounded bg-zinc-100"></div>
+            <div class="h-3 w-10/12 animate-pulse rounded bg-zinc-100"></div>
+            <div class="h-3 w-9/12 animate-pulse rounded bg-zinc-100"></div>
+            <div class="h-3 w-8/12 animate-pulse rounded bg-zinc-100"></div>
+          </div>
+          <div id="aiText" class="prose prose-sm prose-zinc mt-3 hidden max-w-none whitespace-pre-wrap text-sm leading-6 text-zinc-800"></div>
+        </div>
+
+        <div class="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold">网页真实参数</h2>
+            <span id="actualBadge" class="hidden rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-xs text-zinc-600">Specs</span>
+          </div>
+          <div id="specSkeleton" class="mt-3 space-y-2">
+            <div class="h-3 w-10/12 animate-pulse rounded bg-zinc-100"></div>
+            <div class="h-3 w-9/12 animate-pulse rounded bg-zinc-100"></div>
+            <div class="h-3 w-8/12 animate-pulse rounded bg-zinc-100"></div>
+            <div class="h-3 w-11/12 animate-pulse rounded bg-zinc-100"></div>
+          </div>
+          <div id="specTableWrap" class="mt-3 hidden">
+            <table class="w-full text-left text-sm">
+              <thead class="text-xs text-zinc-500">
+                <tr>
+                  <th class="py-2">参数</th>
+                  <th class="py-2">值</th>
+                </tr>
+              </thead>
+              <tbody id="specTbody" class="divide-y divide-zinc-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm lg:col-span-1">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold">参数对比校验报告</h2>
+            <div class="flex items-center gap-2">
+              <span id="scoreBadge" class="hidden items-center rounded-full px-2 py-0.5 text-xs font-semibold"></span>
+              <span id="reportBadge" class="hidden rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-xs text-zinc-600">Report</span>
+            </div>
+          </div>
+          <div id="reportSkeleton" class="mt-3 space-y-2">
+            <div class="h-3 w-11/12 animate-pulse rounded bg-zinc-100"></div>
+            <div class="h-3 w-10/12 animate-pulse rounded bg-zinc-100"></div>
+            <div class="h-3 w-9/12 animate-pulse rounded bg-zinc-100"></div>
+            <div class="h-3 w-8/12 animate-pulse rounded bg-zinc-100"></div>
+          </div>
+          <div id="reportTableWrap" class="mt-3 hidden">
+            <table class="w-full text-left text-sm">
+              <thead class="text-xs text-zinc-500">
+                <tr>
+                  <th class="py-2">参数</th>
+                  <th class="py-2">AI</th>
+                  <th class="py-2">真实</th>
+                  <th class="py-2">状态</th>
+                </tr>
+              </thead>
+              <tbody id="reportTbody" class="divide-y divide-zinc-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-4 flex items-center justify-end">
+        <button id="saveBtn" class="hidden rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 shadow-sm transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60">
+          保存为任务
+        </button>
+      </div>
+    </div>
+
+    <script>
+      const brandInput = document.getElementById('brandInput')
+      const modelInput = document.getElementById('modelInput')
+      const submitBtn = document.getElementById('submitBtn')
+      const urlInput = document.getElementById('urlInput')
+      const modelSelect = document.getElementById('modelSelect')
+      const saveBtn = document.getElementById('saveBtn')
+      const errorBox = document.getElementById('errorBox')
+
+      const aiSkeleton = document.getElementById('aiSkeleton')
+      const specSkeleton = document.getElementById('specSkeleton')
+      const reportSkeleton = document.getElementById('reportSkeleton')
+      const aiText = document.getElementById('aiText')
+      const specTableWrap = document.getElementById('specTableWrap')
+      const reportTableWrap = document.getElementById('reportTableWrap')
+      const specTbody = document.getElementById('specTbody')
+      const reportTbody = document.getElementById('reportTbody')
+      const aiBadge = document.getElementById('aiBadge')
+      const actualBadge = document.getElementById('actualBadge')
+      const reportBadge = document.getElementById('reportBadge')
+      const scoreBadge = document.getElementById('scoreBadge')
+
+      function setLoading(isLoading) {
+        submitBtn.disabled = isLoading
+        submitBtn.textContent = isLoading ? '检测中…' : '开始检测'
+        if (isLoading) {
+          errorBox.classList.add('hidden')
+
+          aiText.classList.add('hidden')
+          specTableWrap.classList.add('hidden')
+          reportTableWrap.classList.add('hidden')
+          aiBadge.classList.add('hidden')
+          actualBadge.classList.add('hidden')
+          reportBadge.classList.add('hidden')
+          scoreBadge.classList.add('hidden')
+
+          aiSkeleton.classList.remove('hidden')
+          specSkeleton.classList.remove('hidden')
+          reportSkeleton.classList.remove('hidden')
+        } else {
+          aiSkeleton.classList.add('hidden')
+          specSkeleton.classList.add('hidden')
+          reportSkeleton.classList.add('hidden')
+        }
+      }
+
+      function showError(msg) {
+        errorBox.textContent = msg
+        errorBox.classList.remove('hidden')
+      }
+
+      function statusMeta(status) {
+        if (status === 'match') return { label: '✅ 一致', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
+        if (status === 'mismatch') return { label: '❌ 不一致', cls: 'bg-rose-50 text-rose-700 border-rose-200' }
+        return { label: '⚠️ 未提及', cls: 'bg-zinc-50 text-zinc-700 border-zinc-200' }
+      }
+
+      function escapeHtml(s) {
+        return String(s)
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#39;')
+      }
+
+      function render(data) {
+        aiSkeleton.classList.add('hidden')
+        specSkeleton.classList.add('hidden')
+        reportSkeleton.classList.add('hidden')
+
+        const meta = data.meta || {}
+        aiBadge.textContent = meta.ai_source === 'llm' ? 'AI（LLM）' : 'AI（Mock）'
+        actualBadge.textContent = meta.spec_source === 'llm' ? 'Specs（LLM）' : 'Specs（Mock）'
+        reportBadge.textContent = meta.judge_source === 'llm' ? 'Report（LLM）' : 'Report（Rule）'
+        aiBadge.classList.remove('hidden')
+        actualBadge.classList.remove('hidden')
+        reportBadge.classList.remove('hidden')
+
+        aiText.textContent = data.ai_generated_text || ''
+        aiText.classList.remove('hidden')
+
+        const specs = data.actual_specs || {}
+        specTbody.innerHTML = Object.keys(specs)
+          .map((k) => {
+            return `<tr><td class="py-2 pr-3 align-top text-zinc-600">${escapeHtml(k)}</td><td class="py-2 text-zinc-900">${escapeHtml(specs[k])}</td></tr>`
+          })
+          .join('')
+        specTableWrap.classList.remove('hidden')
+
+        const rows = Array.isArray(data.comparison_results) ? data.comparison_results : []
+        reportTbody.innerHTML = rows
+          .map((r) => {
+            const meta = statusMeta(r.status)
+            const highlight = r.status === 'mismatch' ? 'bg-rose-50/60' : r.status === 'missing' ? 'bg-zinc-50/70' : ''
+            return `
+              <tr class="${highlight}">
+                <td class="py-2 pr-3 align-top text-zinc-600">${escapeHtml(r.parameter_name)}</td>
+                <td class="py-2 pr-3 align-top text-zinc-900">${escapeHtml(r.ai_value)}</td>
+                <td class="py-2 pr-3 align-top text-zinc-900">${escapeHtml(r.actual_value)}</td>
+                <td class="py-2 align-top">
+                  <span class="inline-flex items-center rounded-full border px-2 py-0.5 text-xs ${meta.cls}">${meta.label}</span>
+                </td>
+              </tr>
+            `
+          })
+          .join('')
+        reportTableWrap.classList.remove('hidden')
+
+        saveBtn.classList.remove('hidden')
+        saveBtn.disabled = false
+      }
+
+      async function submit() {
+        const brand = brandInput.value.trim()
+        const model = modelInput.value.trim()
+        const official_url = urlInput.value.trim()
+        const ai_model = modelSelect.value
+        if (!brand || !model) {
+          showError('请填写品牌与型号')
+          return
+        }
+        setLoading(true)
+        saveBtn.classList.add('hidden')
+        try {
+          const resp = await fetch('/api/compare', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ brand, model, official_url: official_url || null, ai_model }),
+          })
+          const j = await resp.json()
+          if (!resp.ok) {
+            showError(`请求失败：HTTP ${resp.status}`)
+            return
+          }
+          if (j.status !== 'success') {
+            showError(`执行失败：${j.message || j.status || 'unknown'}`)
+            return
+          }
+          render(j.data)
+          if (typeof renderScore === 'function') renderScore(j.data.score)
+        } catch (e) {
+          showError(`请求异常：${e && e.message ? e.message : String(e)}`)
+        } finally {
+          setLoading(false)
+        }
+      }
+
+      function renderScore(score) {
+        scoreBadge.classList.remove('hidden')
+        if (typeof score !== 'number') {
+          scoreBadge.classList.add('hidden')
+          return
+        }
+        
+        scoreBadge.textContent = `GEO 得分: ${score}`
+        
+        // 动态改变颜色
+        scoreBadge.classList.remove('bg-green-100', 'text-green-700', 'bg-yellow-100', 'text-yellow-700', 'bg-red-100', 'text-red-700')
+        if (score >= 90) {
+          scoreBadge.classList.add('bg-green-100', 'text-green-700')
+        } else if (score >= 60) {
+          scoreBadge.classList.add('bg-yellow-100', 'text-yellow-700')
+        } else {
+          scoreBadge.classList.add('bg-red-100', 'text-red-700')
+        }
+      }
+
+      async function saveRun() {
+        const brand = brandInput.value.trim()
+        const model = modelInput.value.trim()
+        const official_url = urlInput.value.trim()
+        const ai_model = modelSelect.value
+        if (!brand || !model) {
+          showError('请填写品牌与型号')
+          return
+        }
+        saveBtn.disabled = true
+        saveBtn.textContent = '保存中…'
+        try {
+          const resp = await fetch('/api/compare/save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ brand, model, official_url: official_url || null, ai_model }),
+          })
+          const j = await resp.json()
+          if (!resp.ok || j.status !== 'success') {
+            throw new Error(j.message || `HTTP ${resp.status}`)
+          }
+          const runId = j.data && j.data.run_id
+          if (!runId) throw new Error('missing_run_id')
+          window.location.href = `/runs/${runId}`
+        } catch (e) {
+          showError(`保存失败：${e && e.message ? e.message : String(e)}`)
+          saveBtn.disabled = false
+          saveBtn.textContent = '保存为任务'
+        }
+      }
+
+      submitBtn.addEventListener('click', submit)
+      saveBtn.addEventListener('click', saveRun)
+      modelInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') submit()
+      })
+      brandInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') submit()
+      })
+
+      setLoading(false)
+      aiText.textContent = '点击“开始检测”生成对比结果。'
+      aiText.classList.remove('hidden')
+    </script>
+  </body>
+</html>

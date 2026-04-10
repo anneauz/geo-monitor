@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+pydantic
+sqlmodel
+python-multipart
+jinja2
+playwright
+beautifulsoup4
+lxml
+rapidfuzz
+openai
+httpx
+python-dotenv
